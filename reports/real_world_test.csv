@@ -1,0 +1,18 @@
+file,species_in_photo,known_species,predicted_species,species_probability,species_correct,predicted_freshness,freshness_probability,eye_distance,eye_zone,results_shown
+Bangus_03_eye.jpg,Bangus,True,Bangus (Milkfish),0.8479,True,Not Fresh,0.3958,0.2428,warning,True
+Bangus_07_eye.jpg,Bangus,True,Bangus (Milkfish),0.9159,True,Highly Fresh,0.7876,0.268,warning,True
+Bisugo_01_eye.jpg,Bisugo,False,Tilapia,0.7875,,Highly Fresh,0.9333,0.2275,normal,True
+Bisugo_05_eye.jpg,Bisugo,False,Goldband Goatfish,0.9909,,Highly Fresh,0.9523,0.2342,normal,True
+Gulyasan_01_eye.jpg,Gulyasan,False,Tilapia,0.5159,,Highly Fresh,0.7566,0.2656,warning,True
+Hiwas_01_eye.jpg,Hiwas,False,Island Mackerel,0.9833,,Highly Fresh,0.5305,0.23,normal,True
+Hiwas_05_eye.jpg,Hiwas,False,Island Mackerel,0.8276,,Highly Fresh,0.9026,0.2623,warning,True
+Katambak_01_eye.jpg,Katambak,False,Goldband Goatfish,0.9237,,Not Fresh,0.4218,0.2463,warning,True
+Sapsap_01_eye.jpg,Sapsap,False,Island Mackerel,0.946,,Highly Fresh,0.8692,0.227,normal,True
+Saramulyete_01_eye.jpg,Saramulyete,False,Tilapia,0.5773,,Highly Fresh,0.8644,0.2236,normal,True
+Talakitok_01_eye.jpg,Talakitok,False,Island Mackerel,0.6145,,Fresh,0.58,0.2267,normal,True
+Tilapia_03_eye.jpg,Tilapia,True,Tilapia,0.9999,True,Not Fresh,0.8217,0.2733,warning,True
+Tilapia_04_eye.jpg,Tilapia,True,Tilapia,0.993,True,Highly Fresh,0.7957,0.3063,not_recognized,False
+Tilapia_05_eye.jpg,Tilapia,True,Tilapia,0.9123,True,Not Fresh,0.4985,0.3037,not_recognized,False
+Tilapia_06_eye.jpg,Tilapia,True,Tilapia,0.9994,True,Not Fresh,0.6283,0.2743,warning,True
+Tilapia_07_eye.jpg,Tilapia,True,Tilapia,0.7644,True,Not Fresh,0.4559,0.2667,warning,True
+Tulingan_01_eye.jpg,Tulingan,False,Tilapia,0.7888,,Highly Fresh,0.6936,0.2827,warning,True

@@ -124,7 +124,26 @@ reports/               files the Model Performance page reads
       Streamlit app, then merge `v1-crop` into `main` if it works.
 - [ ] Laptop: Windows Smart App Control (kept ON) blocks TensorFlow's DLLs, so models run
       only in Colab / Streamlit Cloud now; scripts were tested here with stand-ins only.
-- [ ] Prepare for the defense on **December 5, 2026**.
+- [ ] Prepare for the defense on **December 5, 2026**. Merge `v1-crop` into `main` before
+      Dec 1, after testing the crop sliders on a phone.
+
+## Real-world test (2026-11-29, Colab E5, reports/real_world_test.csv)
+Our market eye crops (photos stay in Drive): 7 known-species photos (2 bangus, 5 tilapia)
+and 10 unknown-species photos. Species 7/7 correct; eye check: 5 warning zone, 2 not
+recognized (0 would pass the old 95% rule). Unknown species: 0/10 stopped (6 even
+"normal"), 8 got a confident wrong species -> the eye check cannot detect unknown
+species. Freshness on the same tilapia: Not Fresh and Highly Fresh -> rough visual guess.
+The app now lists the 7 species on the Scan page, adds a "FishScan only knows these 7
+species" line to every result, and has a Real-world test tab on Model Performance.
+
+## Future work
+- **Unknown-species check.** The eye check only asks "is this a fish eye?". Idea for a
+  species-aware check that can be tested on FFE alone: during testing, treat one known
+  species as "unknown" (leave it out of training/reference), and measure how often its
+  eyes are flagged - e.g. distance to the training eyes of the PREDICTED species only, or
+  a cut-off on the top probability, chosen on validation data. Repeat for each species.
+- Separate species dataset with our own market photos (branch `v2-species`).
+- DaFiF dataset (sensor + images) for freshness.
 - [ ] `scripts/test_eye_check.py` (wrote `reports/eye_check_results.json`; app.py mentions it)
       is also lost: rebuild if the eye-check results need re-running.
 - [ ] Training history CSVs (`reports/*_history.csv`) and experiment models

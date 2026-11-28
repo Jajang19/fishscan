@@ -65,6 +65,8 @@
 !reports/*_examples.png
 !reports/eye_check_results.json
 !reports/eye_check_zones.json
+# real-world test on our market eye crops: numbers only (the photos stay in Drive)
+!reports/real_world_test.csv
 # small tables that explain how the final freshness model was chosen
 !reports/experiments/
 !reports/experiments/comparison_val.csv

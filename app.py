@@ -49,6 +49,10 @@ PAGES = {"Scan": ":material/photo_camera: Scan",
          "Performance": ":material/insights: Performance",
          "About": ":material/info: About"}
 
+# Shown under EVERY result (the eye check cannot tell an unknown fish's eye from a known one)
+SPECIES_LIMIT_NOTE = ("FishScan only knows these 7 species. If your fish isn't one of them, "
+                      "the species result is not meaningful.")
+
 PHOTO_TIPS = (
     "- Take a **close-up of ONE eye**. Before **Analyze**, use **Zoom** and **Move** until the "
     "eye fills most of the square.\n"
@@ -252,6 +256,7 @@ class FishScanApp:
         Returns (PIL image, hash) or (None, None)."""
         key = st.session_state.input_key
         with st.container(key="card_input"):
+            st.html(self._supported_species_html())
             st.html('<div class="fs-label">Your photo</div>')
             # Upload is the default: on a phone it also offers the camera app, and it
             # works even where the browser blocks the live camera.
@@ -296,6 +301,15 @@ class FishScanApp:
             st.caption(":material/lock: Your photo is analysed in memory, not stored on our server. "
                        "A small thumbnail and the result are kept in History on this device only.")
         return image, image_hash
+
+    def _supported_species_html(self):
+        """Compact list of the 7 species, shown before the user picks a photo."""
+        names = " · ".join(html.escape(name) for name in sorted(self._scientific))
+        return ('<div class="fs-label">Works only for these 7 species</div>'
+                f'<div style="margin-bottom:.4rem"><b>{names}</b></div>'
+                '<div class="fs-muted" style="margin-bottom:.8rem">FishScan only knows these. '
+                'Any other fish still gets one of these names, so the result would be '
+                'wrong.</div>')
 
     def _show_crop_step(self, image, image_hash, key):
         """Lets the user zoom in and move the square onto the eye BEFORE Analyze.
@@ -360,6 +374,7 @@ class FishScanApp:
                 st.html(self._species_html(result["species"], threshold))
             with st.container(key="card_freshness"):
                 st.html(self._freshness_html(result["freshness"], threshold))
+        st.caption(f":material/info: {SPECIES_LIMIT_NOTE}")
         if not eye_check["available"]:
             st.caption("(The fish-eye check file was not found, so this photo was not checked.)")
         with st.container(key="card_safety"):
@@ -426,16 +441,17 @@ class FishScanApp:
     # ------------------------------------------------------------------
     def _card_html(self, result, threshold):
         """The result card saved with each scan, so History shows the same card."""
+        limit = f'<p class="fs-muted">ℹ️ {html.escape(SPECIES_LIMIT_NOTE)}</p>'
         if result["eye_check"]["recognized"]:
             unusual = (self._unusual_photo_html()
                        if result["eye_check"].get("zone") == ZONE_WARNING else "")
             return (unusual + self._species_html(result["species"], threshold)
-                    + self._freshness_html(result["freshness"], threshold))
+                    + self._freshness_html(result["freshness"], threshold) + limit)
         return ('<div class="fs-big">🚫 Not recognized</div>'
                 '<p class="fs-muted">This photo did not look like a fish-eye close-up. '
                 "The model's guesses below are NOT real results.</p>"
                 + self._species_html(result["species"], threshold)
-                + self._freshness_html(result["freshness"], threshold))
+                + self._freshness_html(result["freshness"], threshold) + limit)
 
     def _save_to_history(self):
         """Sends the latest scan to the browser. Invisible (height 0); safe to
@@ -460,8 +476,8 @@ class FishScanApp:
                 '<div class="fs-muted">All numbers come from the <b>test set: 664 eye photos the '
                 'models never saw during training</b>, split so that crops of the same photo '
                 'never appear in both training and testing.</div>')
-        species_tab, freshness_tab, check_tab, explain_tab = st.tabs(
-            ["Species", "Freshness", "Eye check", "How it works"])
+        species_tab, freshness_tab, check_tab, real_tab, explain_tab = st.tabs(
+            ["Species", "Freshness", "Eye check", "Real-world test", "How it works"])
         with species_tab:
             self._show_model_report("species", "Species model · 7 classes",
                                     "Which of the 7 species the eye belongs to.")
@@ -473,6 +489,8 @@ class FishScanApp:
             self._show_freshness_experiments()
         with check_tab:
             self._show_eye_check_report()
+        with real_tab:
+            self._show_real_world_test()
         with explain_tab:
             self._show_explanations()
 
@@ -650,6 +668,64 @@ class FishScanApp:
                        "warning zone counted as rejected here. The groups were used only for "
                        "reporting, never to choose a cut-off.")
 
+    def _show_real_world_test(self):
+        """Our own market photos (eye crops): a small, honest real-world check."""
+        path = REPORTS_DIR / "real_world_test.csv"
+        if not path.exists():
+            st.info("No real-world test yet. Run `scripts/real_world_test.py` (Colab cell E5).")
+            return
+        table = pd.read_csv(path)
+        known = table[table["known_species"]]
+        unknown = table[~table["known_species"]]
+        zone_names = {"normal": "✅ Normal", "warning": "⚠️ Unusual photo",
+                      "not_recognized": "🚫 Not recognized"}
+
+        with st.container(key="card_realworld"):
+            st.html('<div class="fs-label">Real-world test: our own market photos</div>')
+            st.html(note_html(
+                f"<b>Small test, not a benchmark:</b> {len(known)} eye photos of species FishScan "
+                f"knows (bangus, tilapia) and {len(unknown)} eye photos of species it does NOT "
+                "know, taken by us at a Philippine market and cropped to the eye. Several photos "
+                "show the same fish. The test-set numbers on the other tabs are the reliable ones; "
+                "this shows how FishScan behaves outside the dataset.", "warn"))
+
+            shown = int(known["results_shown"].sum())
+            warned = int((known["eye_zone"] == "warning").sum())
+            correct = int(known["species_correct"].astype(bool).sum())
+            normal_unknown = int((unknown["eye_zone"] == "normal").sum())
+            confident_unknown = int((unknown["results_shown"]
+                                     & (unknown["species_probability"] >= 0.6)).sum())
+            tilapia = known[known["species_in_photo"] == "Tilapia"]
+            levels = tilapia["predicted_freshness"].value_counts()
+            st.markdown(
+                f"- **Known species:** {correct} of {len(known)} got the right species. "
+                f"{shown} of {len(known)} passed the eye check ({warned} of them in the ⚠️ "
+                "*Unusual photo* zone): real market eyes look a bit different from the FFE "
+                "photos.\n"
+                f"- **Unknown species:** {len(unknown) - int(unknown['results_shown'].sum())} of "
+                f"{len(unknown)} were stopped. {normal_unknown} even looked like a *normal* eye, "
+                f"and {confident_unknown} got a **confident wrong species** (60% or more). The eye "
+                "check asks \"is this a fish eye?\", not \"is this one of the 7 species?\", so it "
+                "cannot catch an unknown fish's eye. **If your fish is not one of the 7 species, "
+                "the result is meaningless.**\n"
+                f"- **Freshness:** the {len(tilapia)} tilapia photos show the same fish, yet they "
+                "got " + " and ".join(f"**{level}** ({count}x)" for level, count in levels.items())
+                + ". Freshness is a **rough visual guess**, not a measurement.")
+
+            rows = pd.DataFrame({
+                "Fish in photo": table["species_in_photo"],
+                "Known?": table["known_species"].map({True: "yes", False: "no"}),
+                "Predicted species": [f"{s} {p:.0%}" for s, p in
+                                      zip(table["predicted_species"], table["species_probability"])],
+                "Freshness": [f"{f} {p:.0%}" for f, p in
+                              zip(table["predicted_freshness"], table["freshness_probability"])],
+                "Eye check": [f"{zone_names[z]} ({d:.3f})" for z, d in
+                              zip(table["eye_zone"], table["eye_distance"])],
+            }).sort_values(["Known?", "Fish in photo"], ascending=[False, True])
+            st.dataframe(rows, hide_index=True, width="stretch")
+            st.caption("The eye-check cut-offs were chosen on FFE validation photos only, never on "
+                       "these photos. The photos themselves are not published.")
+
     def _show_explanations(self):
         with st.container(key="card_how"):
             st.html('<div class="fs-label">How FishScan makes its percentages</div>')
@@ -743,6 +819,10 @@ class FishScanApp:
                     "- **Only what it was trained on:** 7 species, 3 freshness levels, eye "
                     "close-ups. Galunggong, tulingan, dalagang bukid and lapu-lapu are not "
                     "included.\n"
+                    "- **If your fish is not one of the 7 species, the result is meaningless; "
+                    "FishScan cannot tell.** An unknown fish's eye still looks like a fish eye, "
+                    "so it passes the eye check and gets one of the 7 names, often with high "
+                    "confidence (see Performance → Real-world test).\n"
                     "- **It always picks an answer:** softmax forces a choice among known "
                     "classes. The fish-eye check (\"Not recognized\" / \"Unusual photo\") and the "
                     "Low confidence warning catch many such cases, but not every one.\n"
