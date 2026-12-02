@@ -11,7 +11,10 @@ with a "Low confidence" warning below 60% and a "Not recognized" check for photo
 that are not fish-eye close-ups. Streamlit app, MobileNetV2 transfer learning.
 It is a student project, NOT a food-safety test.
 
-**Defense: December 5, 2026** (moved).
+**Defense: December 7, 2026** (moved again; was Dec 5).
+
+**FEATURE FREEZE since 2026-12-02: only bug fixes from here.** No new features, pages,
+models, thresholds or datasets before the defense. Fixes go to `main` only after testing.
 
 ## Layout
 ```
@@ -119,13 +122,11 @@ reports/               files the Model Performance page reads
       Checked Philippine datasets on Nov 24, 2026 (see data/DATASETS.md): none clean
       enough (stock/web photos, FFE images inside, near-duplicate leakage, no galunggong).
       Keep v1 (FFE only, tag `v1-ffe-only`) and present it as future work.
-- [ ] Branch `v1-crop`: run E5/E6 in Colab (real-world test on our market eye crops,
-      `fish_eye_crops.zip` in Drive, never in GitHub), test the crop sliders on the second
-      Streamlit app, then merge `v1-crop` into `main` if it works.
+- [x] Branch `v1-crop`: real-world test run in Colab (E5/E6), crop sliders tested on a
+      phone (fishscan-crop-test.streamlit.app), merged into `main` on 2026-12-02.
 - [ ] Laptop: Windows Smart App Control (kept ON) blocks TensorFlow's DLLs, so models run
       only in Colab / Streamlit Cloud now; scripts were tested here with stand-ins only.
-- [ ] Prepare for the defense on **December 5, 2026**. Merge `v1-crop` into `main` before
-      Dec 1, after testing the crop sliders on a phone.
+- [ ] Prepare for the defense on **December 7, 2026** (feature freeze: bug fixes only).
 
 ## Real-world test (2026-11-29, Colab E5, reports/real_world_test.csv)
 Our market eye crops (photos stay in Drive): 7 known-species photos (2 bangus, 5 tilapia)
