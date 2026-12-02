@@ -675,56 +675,106 @@ class FishScanApp:
             st.info("No real-world test yet. Run `scripts/real_world_test.py` (Colab cell E5).")
             return
         table = pd.read_csv(path)
+        if "session" not in table.columns:
+            table["session"] = "market"
+        table["species_correct"] = table["species_correct"].map(
+            lambda v: str(v).strip().lower() == "true")
         known = table[table["known_species"]]
         unknown = table[~table["known_species"]]
+        sessions = list(dict.fromkeys(table["session"]))   # in the order of the file
         zone_names = {"normal": "✅ Normal", "warning": "⚠️ Unusual photo",
                       "not_recognized": "🚫 Not recognized"}
 
+        def count(part, condition):
+            return int(condition(part).sum())
+
         with st.container(key="card_realworld"):
-            st.html('<div class="fs-label">Real-world test: our own market photos</div>')
+            st.html('<div class="fs-label">Real-world test: our own photos</div>')
+            per_session = "; ".join(
+                f"{session}: {count(known, lambda p: p['session'] == session)} known-species and "
+                f"{count(unknown, lambda p: p['session'] == session)} unknown-species photos"
+                for session in sessions)
             st.html(note_html(
                 f"<b>Small test, not a benchmark:</b> {len(known)} eye photos of species FishScan "
-                f"knows (bangus, tilapia) and {len(unknown)} eye photos of species it does NOT "
-                "know, taken by us at a Philippine market and cropped to the eye. Several photos "
-                "show the same fish. The test-set numbers on the other tabs are the reliable ones; "
-                "this shows how FishScan behaves outside the dataset.", "warn"))
+                f"knows (bangus, tilapia) and {len(unknown)} of species it does NOT know, taken by "
+                f"us and cropped to the eye ({html.escape(per_session)}). Several photos show the "
+                "same fish. The test-set numbers on the other tabs are the reliable ones; this "
+                "shows how FishScan behaves outside the dataset.", "warn"))
 
-            shown = int(known["results_shown"].sum())
-            warned = int((known["eye_zone"] == "warning").sum())
-            correct = int(known["species_correct"].astype(bool).sum())
-            normal_unknown = int((unknown["eye_zone"] == "normal").sum())
-            confident_unknown = int((unknown["results_shown"]
-                                     & (unknown["species_probability"] >= 0.6)).sum())
-            tilapia = known[known["species_in_photo"] == "Tilapia"]
-            levels = tilapia["predicted_freshness"].value_counts()
+            # Known species: accuracy per session and overall (the top species is counted
+            # even when the eye check hid it behind "Not recognized")
+            lines = []
+            for session in sessions:
+                part = known[known["session"] == session]
+                if len(part):
+                    lines.append(f"{session}: **{int(part['species_correct'].sum())} of {len(part)}**"
+                                 f" right, {int(part['results_shown'].sum())} passed the eye check")
             st.markdown(
-                f"- **Known species:** {correct} of {len(known)} got the right species. "
-                f"{shown} of {len(known)} passed the eye check ({warned} of them in the ⚠️ "
-                "*Unusual photo* zone): real market eyes look a bit different from the FFE "
-                "photos.\n"
-                f"- **Unknown species:** {len(unknown) - int(unknown['results_shown'].sum())} of "
-                f"{len(unknown)} were stopped. {normal_unknown} even looked like a *normal* eye, "
-                f"and {confident_unknown} got a **confident wrong species** (60% or more). The eye "
-                "check asks \"is this a fish eye?\", not \"is this one of the 7 species?\", so it "
-                "cannot catch an unknown fish's eye. **If your fish is not one of the 7 species, "
-                "the result is meaningless.**\n"
-                f"- **Freshness:** the {len(tilapia)} tilapia photos show the same fish, yet they "
-                "got " + " and ".join(f"**{level}** ({count}x)" for level, count in levels.items())
-                + ". Freshness is a **rough visual guess**, not a measurement.")
+                f"- **Known species, all sessions:** {int(known['species_correct'].sum())} of "
+                f"{len(known)} got the right top species (" + "; ".join(lines) + "). The top "
+                "species is counted even when the eye check hid it as *Not recognized*.")
+
+            # Bangus per session: right at the market, mistaken at home
+            bangus_lines = []
+            for session in sessions:
+                part = known[(known["session"] == session) & (known["species_in_photo"] == "Bangus")]
+                if not len(part):
+                    continue
+                wrong = part[~part["species_correct"]]["predicted_species"].value_counts()
+                text = f"{session}: {int(part['species_correct'].sum())} of {len(part)} right"
+                if len(wrong):
+                    text += " (mistaken for " + ", ".join(wrong.index) + ")"
+                bangus_lines.append(text)
+            if bangus_lines:
+                st.markdown("- **Bangus:** " + "; ".join(bangus_lines) + ". The same species can "
+                            "be recognized in one photo style and **confidently mistaken** in "
+                            "another (lamp light, plate, glare).")
+
+            # Unknown species
+            if len(unknown):
+                normal_unknown = int((unknown["eye_zone"] == "normal").sum())
+                confident_unknown = int((unknown["results_shown"]
+                                         & (unknown["species_probability"] >= 0.6)).sum())
+                st.markdown(
+                    f"- **Unknown species:** {len(unknown) - int(unknown['results_shown'].sum())} "
+                    f"of {len(unknown)} were stopped. {normal_unknown} even looked like a *normal* "
+                    f"eye, and {confident_unknown} got a **confident wrong species** (60% or "
+                    "more). The eye check asks \"is this a fish eye?\", not \"is this one of the "
+                    "7 species?\", so it cannot catch an unknown fish's eye. **If your fish is not "
+                    "one of the 7 species, the result is meaningless.**")
+
+            # Freshness on the same tilapia, per session
+            fresh_lines = []
+            for session in sessions:
+                part = known[(known["session"] == session) & (known["species_in_photo"] == "Tilapia")]
+                levels = part["predicted_freshness"].value_counts()
+                if len(levels) > 1:
+                    fresh_lines.append(f"{session}: " + " and ".join(
+                        f"**{level}** ({n}x)" for level, n in levels.items()))
+            if fresh_lines:
+                st.markdown("- **Freshness:** photos of the same tilapia, from different angles, "
+                            "got opposite answers (" + "; ".join(fresh_lines) + "). Freshness is a "
+                            "**rough visual guess**, not a measurement.")
+
+            def eye_text(zone, distance):
+                return zone_names[zone] if pd.isna(distance) else f"{zone_names[zone]} ({distance:.3f})"
 
             rows = pd.DataFrame({
+                "Session": table["session"],
                 "Fish in photo": table["species_in_photo"],
                 "Known?": table["known_species"].map({True: "yes", False: "no"}),
                 "Predicted species": [f"{s} {p:.0%}" for s, p in
                                       zip(table["predicted_species"], table["species_probability"])],
+                "Correct?": [("yes" if c else "no") if k else "-" for c, k in
+                             zip(table["species_correct"], table["known_species"])],
                 "Freshness": [f"{f} {p:.0%}" for f, p in
                               zip(table["predicted_freshness"], table["freshness_probability"])],
-                "Eye check": [f"{zone_names[z]} ({d:.3f})" for z, d in
-                              zip(table["eye_zone"], table["eye_distance"])],
-            }).sort_values(["Known?", "Fish in photo"], ascending=[False, True])
+                "Eye check": [eye_text(z, d) for z, d in zip(table["eye_zone"], table["eye_distance"])],
+            }).sort_values(["Session", "Known?", "Fish in photo"], ascending=[False, False, True])
             st.dataframe(rows, hide_index=True, width="stretch")
             st.caption("The eye-check cut-offs were chosen on FFE validation photos only, never on "
-                       "these photos. The photos themselves are not published.")
+                       "these photos. The photos themselves are not published. Home photos were "
+                       "checked on the live app, which does not show the eye-check distance.")
 
     def _show_explanations(self):
         with st.container(key="card_how"):
@@ -828,6 +878,9 @@ class FishScanApp:
                     "Low confidence warning catch many such cases, but not every one.\n"
                     "- **Visual estimate only:** no bacteria, chemicals or toxins; not a lab test.\n"
                     "- **Photo quality matters:** dark, blurry or glare photos cause most mistakes.\n"
+                    "- **Results depend on lighting and photo style:** the model learned from one "
+                    "dataset's photo style, so lamp light, glare or unusual angles can lead to "
+                    "wrong answers.\n"
                     "- **Dataset limits:** freshness levels were shot on different days; the same "
                     "fish appear on several days; freshness accuracy is moderate (about 65%).")
             with st.container(key="card_privacy"):

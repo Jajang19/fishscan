@@ -136,6 +136,10 @@ recognized (0 would pass the old 95% rule). Unknown species: 0/10 stopped (6 eve
 species. Freshness on the same tilapia: Not Fresh and Highly Fresh -> rough visual guess.
 The app now lists the 7 species on the Scan page, adds a "FishScan only knows these 7
 species" line to every result, and has a Real-world test tab on Model Performance.
+Second session (2026-12-02, live app, home photos with lamp/plate lighting, session column
+in the CSV): tilapia 2/2 species right but both Not recognized; bangus 0/2 (Island
+Mackerel 100% / 91%, warning zone) although bangus was 2/2 at the market. Same tilapia,
+two angles: Highly Fresh 88% vs Not Fresh 63%. No cut-off or model changed (freeze).
 
 ## Future work
 - **Unknown-species check.** The eye check only asks "is this a fish eye?". Idea for a
